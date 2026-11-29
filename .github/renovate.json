@@ -2,8 +2,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:best-practices",
-    "schedule:automergeDaily",
-    "schedule:daily",
     ":automergeBranch",
     ":automergeDigest",
     ":automergeLinters",
@@ -12,7 +10,18 @@
     ":automergeRequireAllStatusChecks",
     ":automergeTesters",
     ":automergeTypes",
+    ":maintainLockFilesWeekly",
     ":npm",
     ":rebaseStalePrs"
+  ],
+  "postUpdateOptions": ["npmDedupe"],
+  "skipInstalls": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["gh extension install (?<depName>[\\w.-]+/[\\w.-]+) --pin (?<currentValue>\\S+)"],
+      "datasourceTemplate": "github-releases"
+    }
   ]
 }
