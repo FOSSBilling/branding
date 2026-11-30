@@ -3,7 +3,7 @@ import { mapNodesToParents, optimize, querySelectorAll } from 'svgo';
 import type { XastElement, XastNode, XastParent } from 'svgo';
 
 const supportedTypography = new Set(['font-family', 'font-size', 'font-weight', 'font-variation-settings', 'letter-spacing', 'text-anchor']);
-const typographyProperty = /^(?:font(?:-[\w-]+)?|text-[\w-]+|letter-spacing|word-spacing|direction|unicode-bidi|writing-mode|white-space|alignment-baseline|dominant-baseline|baseline-shift)$/;
+const typographyProperty = /^(?:font(?:-[\w-]+)?|text-[\w-]+)$/;
 const typographyDefaults = new Map([
   ['font-kerning', ['auto', 'normal']],
   ['font-optical-sizing', ['auto']],
@@ -15,7 +15,9 @@ const typographyDefaults = new Map([
   ['text-rendering', ['auto']],
   ['word-spacing', ['normal', '0', '0px']],
   ['direction', ['ltr']],
+  ['unicode-bidi', ['normal']],
   ['writing-mode', ['horizontal-tb']],
+  ['white-space', ['normal']],
   ['alignment-baseline', ['auto']],
   ['dominant-baseline', ['auto']],
   ['baseline-shift', ['baseline']],
@@ -29,7 +31,8 @@ function inheritedTypography(run: XastElement, parents: Map<XastNode, XastParent
     const declarations = node.attributes.style?.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g) ?? [];
     for (const [, name, value] of declarations) attributes.set(name.toLowerCase(), value);
     for (const [name, rawValue] of attributes) {
-      if (!typographyProperty.test(name) || typography.has(name)) continue;
+      if (typography.has(name)) continue;
+      if (!supportedTypography.has(name) && !typographyDefaults.has(name) && !typographyProperty.test(name)) continue;
       const value = rawValue.trim();
       if (value !== 'inherit') typography.set(name, value);
     }
