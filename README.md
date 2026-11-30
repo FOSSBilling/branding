@@ -83,6 +83,6 @@ Only pushes to `main` publish these files and `fossbilling-branding.zip` to Clou
 
 ## Licensing
 
-FOSSBilling is free and open source software. You are free to use and modify it under the terms of the Apache 2.0 [license](https://github.com/FOSSBilling/FOSSBilling/blob/main/LICENSE).
+The code and scripts in this repository are licensed under the GNU Affero General Public License v3.0 or later. See [LICENSE](./LICENSE).
 
-That license does **NOT** cover the FOSSBilling name or the logo which are copyright of FOSSBilling. Using the name or logo (with or without the name), or derivatives, as your own, for your own services or company is not allowed without explicit permission.
+That license does **NOT** cover the FOSSBilling name, logos, wordmarks, trademarks, or other brand assets in `assets/`, `source/`, and `dist/`, which are copyright of FOSSBilling. Using the name or logo (with or without the name), or derivatives, as your own, for your own services or company is not allowed without explicit permission.
