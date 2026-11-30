@@ -1,14 +1,3 @@
-<h1 align="center">
-  <br>
-  <a href="https://fossbilling.org/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/dark-background/fossbilling-logo.svg">
-      <img alt="FOSSBilling logo" src="assets/light-background/fossbilling-logo.svg" height="100">
-    </picture>
-  </a>
-  <br>
-</h1>
-
 # FOSSBilling Branding
 
 Logo and icon assets for FOSSBilling, based on the original artwork by [@anatolinicolae](https://github.com/anatolinicolae).
