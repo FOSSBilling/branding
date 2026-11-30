@@ -22,7 +22,7 @@ async function fixture(t: TestContext) {
 </svg>`);
   await writeFile(path.join(root, 'wordmark.svg'), `
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
-  <g style="font-family:Manrope;font-size:20px">
+  <g style="font-family:Manrope;font-size:20px;direction:ltr;word-spacing:0px;text-decoration:none;text-transform:none">
     <text x="39" y="20" style="font-kerning : auto; font-variation-settings : 'wght' 700; font-style:normal"><tspan>H</tspan></text>
   </g>
 </svg>`);
@@ -149,9 +149,16 @@ test('invalid inputs leave existing exports intact', async t => {
   await copyFile(path.join(root, config.artwork.icon), path.join(root, config.artwork.wordmark));
   await assert.rejects(generate(), /wordmark needs editable text/);
   const wordmark = await readFile(path.join(root, 'wordmark.svg'), 'utf8');
-  for (const setting of ['font-style:italic', 'font-feature-settings:\'liga\' 0']) {
+  for (const setting of [
+    'font-style:italic',
+    "font-feature-settings:'liga' 0",
+    'text-transform:uppercase',
+    'word-spacing:3px',
+    'direction:rtl',
+    'text-decoration:underline',
+  ]) {
     await writeFile(path.join(root, config.artwork.wordmark), wordmark.replace('font-style:normal', setting));
-    await assert.rejects(generate(), /unsupported wordmark font setting/i);
+    await assert.rejects(generate(), new RegExp(`unsupported wordmark typography setting ${setting.split(':')[0]}:`));
   }
   assert.deepEqual(await readFile(exported), before);
   await access(path.join(root, 'dist/light-background/png/icon/fossbilling-icon-128.png'));

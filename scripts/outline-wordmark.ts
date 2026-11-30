@@ -3,23 +3,34 @@ import { mapNodesToParents, optimize, querySelectorAll } from 'svgo';
 import type { XastElement, XastNode, XastParent } from 'svgo';
 
 const supportedTypography = new Set(['font-family', 'font-size', 'font-weight', 'font-variation-settings', 'letter-spacing', 'text-anchor']);
-const otherFontDefaults = new Map([
-  ['font-kerning', 'auto'],
-  ['font-optical-sizing', 'auto'],
-  ['font-size-adjust', 'none'],
+const typographyProperty = /^(?:font(?:-[\w-]+)?|text-[\w-]+|letter-spacing|word-spacing|direction|unicode-bidi|writing-mode|white-space|alignment-baseline|dominant-baseline|baseline-shift)$/;
+const typographyDefaults = new Map([
+  ['font-kerning', ['auto', 'normal']],
+  ['font-optical-sizing', ['auto']],
+  ['font-size-adjust', ['none']],
+  ['text-transform', ['none']],
+  ['text-decoration', ['none']],
+  ['text-decoration-line', ['none']],
+  ['text-rendering', ['auto']],
+  ['word-spacing', ['normal', '0', '0px']],
+  ['direction', ['ltr']],
+  ['writing-mode', ['horizontal-tb']],
+  ['alignment-baseline', ['auto']],
+  ['dominant-baseline', ['auto']],
+  ['baseline-shift', ['baseline']],
 ]);
 
 function inheritedTypography(run: XastElement, parents: Map<XastNode, XastParent>) {
   const typography = new Map<string, string>();
   for (let node: XastParent | undefined = run; node?.type === 'element'; node = parents.get(node)) {
     const attributes = new Map(Object.entries(node.attributes));
-    // SVGO leaves CSS-only font properties in the style attribute.
-    const declarations = node.attributes.style?.matchAll(/(?:^|;)\s*(font(?:-[\w-]+)?)\s*:\s*([^;]+)/gi) ?? [];
+    // SVGO leaves CSS-only typography properties in the style attribute.
+    const declarations = node.attributes.style?.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g) ?? [];
     for (const [, name, value] of declarations) attributes.set(name.toLowerCase(), value);
     for (const [name, rawValue] of attributes) {
+      if (!typographyProperty.test(name) || typography.has(name)) continue;
       const value = rawValue.trim();
-      if (value === 'inherit' || typography.has(name)) continue;
-      if (supportedTypography.has(name) || name === 'font' || name.startsWith('font-')) typography.set(name, value);
+      if (value !== 'inherit') typography.set(name, value);
     }
   }
   return typography;
@@ -55,8 +66,9 @@ export function outlineWordmark(svg: string, fontData: Uint8Array, file: string)
           const typography = inheritedTypography(run, parents);
           for (const [name, setting] of typography) {
             if (supportedTypography.has(name)) continue;
-            if (name === 'font' || (setting !== 'normal' && setting !== otherFontDefaults.get(name))) {
-              throw new Error(`${file}: unsupported wordmark font setting ${name}: ${setting}.`);
+            const defaults = typographyDefaults.get(name) ?? ['normal'];
+            if (name === 'font' || !defaults.includes(setting)) {
+              throw new Error(`${file}: unsupported wordmark typography setting ${name}: ${setting}.`);
             }
           }
           const family = (typography.get('font-family') ?? 'Manrope').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
