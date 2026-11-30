@@ -40,9 +40,9 @@ async function fixture(t: TestContext) {
   };
   return {
     root, config,
-    async generate() {
+    async generate(exportConfig: Partial<typeof config> = config) {
       const configPath = path.join(root, 'export.config.json');
-      await writeFile(configPath, JSON.stringify(config));
+      await writeFile(configPath, JSON.stringify(exportConfig));
       return exec(process.execPath, [script, '--config', configPath]);
     },
   };
@@ -139,6 +139,13 @@ test('removes obsolete sizes and variants and refreshes the manifest while retai
   assert.ok(manifest.exportedAt);
   assert.ok(manifest.files.every(asset => asset.type === 'preview' || asset.variant === 'light-background'));
   assert.ok(!manifest.files.some(asset => asset.path.endsWith('fossbilling-icon-256.png')));
+});
+
+test('requires both PNG size lists in the export config', async t => {
+  const { config, generate } = await fixture(t);
+  const { iconSizes, logoWidths, ...artworkConfig } = config;
+  await assert.rejects(generate({ ...artworkConfig, logoWidths }), /iconSizes must be an array/);
+  await assert.rejects(generate({ ...artworkConfig, iconSizes }), /logoWidths must be an array/);
 });
 
 test('invalid inputs leave existing exports intact', async t => {

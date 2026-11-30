@@ -55,7 +55,7 @@ The complete bundle goes in `dist/` and includes optimised SVGs, transparent PNG
 
 The bundle includes `preview.png`, a reference sheet showing the logos and icons on light and dark backgrounds, including header and favicon sizes.
 
-Configure source paths and export sizes in `export.config.json`.
+Set source paths and the required `iconSizes` and `logoWidths` lists in `export.config.json`.
 
 Generation removes obsolete exports for sizes or variants removed from the configuration.
 
