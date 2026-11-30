@@ -26,12 +26,16 @@ interface PreviewRow {
 function previewRows(variants: Variant[]): PreviewRow[] {
   // The dark-background artwork is shown twice: on dark grey and on black.
   return variants.flatMap(variant => {
-    if (variant.name === 'dark-background') return [
-      { variant, background: '#171C24', foreground: '#FFFFFF', label: 'Dark Background' },
-      { variant, background: '#000000', foreground: '#FFFFFF', label: 'Black Background' },
-    ];
+    const { name, background } = variant;
+    if (background === 'dark') {
+      const isDefault = name === 'dark-background';
+      return [
+        { variant, background: '#171C24', foreground: '#FFFFFF', label: isDefault ? 'Dark Background' : `${name} / Dark Grey` },
+        { variant, background: '#000000', foreground: '#FFFFFF', label: isDefault ? 'Black Background' : `${name} / Black` },
+      ];
+    }
     return [{ variant, background: '#FFFFFF', foreground: '#171C24',
-      label: variant.name === 'light-background' ? 'Light Background' : `${variant.name} / White` }];
+      label: name === 'light-background' ? 'Light Background' : `${name} / White` }];
   });
 }
 

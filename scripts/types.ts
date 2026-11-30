@@ -4,8 +4,11 @@ export interface Svg {
   height: number;
 }
 
+export type Background = 'light' | 'dark';
+
 export interface Variant {
   name: string;
+  background: Background;
   icon: Svg;
   logo: Svg;
   square: Svg;

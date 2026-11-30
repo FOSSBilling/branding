@@ -1,6 +1,7 @@
 import { optimize, querySelectorAll } from 'svgo';
 import type { XastElement, XastRoot } from 'svgo';
 import svgoConfig from './svgo.config.ts';
+import type { Background } from './types.ts';
 
 function svgRoot(root: XastRoot) {
   const svg = root.children.find(node => node.type === 'element');
@@ -33,7 +34,7 @@ export function squareSvg(svg: string, label: string) {
   }).data;
 }
 
-export function composeArtwork(icon: string, wordmark: string, background: 'light' | 'dark') {
+export function composeArtwork(icon: string, wordmark: string, background: Background) {
   let wallet: XastElement | undefined;
   const iconSvg = optimize(icon, {
     ...svgoConfig,

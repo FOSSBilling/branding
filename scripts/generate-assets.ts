@@ -78,7 +78,7 @@ async function loadVariants(config: ExportConfig, configDir: string) {
     const icon = await measureSvg(composed.icon, `${name} icon`);
     const logo = await measureSvg(composed.logo, `${name} logo`);
     const square = await measureSvg(squareSvg(icon.svg, `${name} icon`), `${name} favicon`);
-    variants.push({ name, icon, logo, square });
+    variants.push({ name, background, icon, logo, square });
   }
   return { variants, sources: [iconPath, wordmarkPath] };
 }

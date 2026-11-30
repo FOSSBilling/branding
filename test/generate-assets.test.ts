@@ -1,5 +1,5 @@
 import type { TestContext } from 'node:test';
-import type { AssetManifest } from '../scripts/types.ts';
+import type { AssetManifest, Background } from '../scripts/types.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, rm, access, readdir } from 'node:fs/promises';
@@ -24,7 +24,7 @@ async function fixture(t: TestContext) {
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
   <path fill="#000" d="M40 4h16v16H40z"/>
 </svg>`);
-  const variants: Record<string, 'light' | 'dark'> = {
+  const variants: Record<string, Background> = {
     'light-background': 'light',
     'dark-background': 'dark',
   };
@@ -87,7 +87,13 @@ test('applies both background treatments to the shared wallet and wordmark', asy
     const icon = await readFile(path.join(directory, 'fossbilling-icon.svg'), 'utf8');
     const logo = await readFile(path.join(directory, 'fossbilling-logo.svg'), 'utf8');
     for (const svg of [icon, logo]) {
-      assert.equal(svg.includes('id="wallet-outline"'), variant === 'dark-background');
+      const outline = svg.match(/<path\b[^>]*\sid="wallet-outline"[^>]*>/)?.[0];
+      if (variant === 'dark-background') {
+        assert.ok(outline);
+        assert.match(outline, /\sfill="#83909e"/);
+      } else {
+        assert.equal(outline, undefined);
+      }
     }
     const { data, info } = await sharp(path.join(directory, 'png/logo/fossbilling-logo-64w.png'))
       .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -141,8 +147,10 @@ test('invalid inputs leave existing exports intact', async t => {
   await access(path.join(root, 'dist/light-background/png/icon/fossbilling-icon-128.png'));
 });
 
-test('creates an opaque preview and refreshes it when variants are removed', async t => {
+test('previews configured background treatments and refreshes when variants are removed', async t => {
   const { root, config, generate } = await fixture(t);
+  delete config.variants['dark-background'];
+  config.variants.night = 'dark';
   await generate();
   const file = path.join(root, 'dist/preview.png');
   const original = await readFile(file);
@@ -158,7 +166,7 @@ test('creates an opaque preview and refreshes it when variants are removed', asy
   for (const [x, y] of [[50, 175], [1000, 210], [725, 285], [810, 280]]) {
     assert.deepEqual(pixel(x, y), [7, 133, 188]);
   }
-  delete config.variants['dark-background'];
+  delete config.variants.night;
   await generate();
   const updated = await readFile(file);
   assert.notDeepEqual(updated, original);
