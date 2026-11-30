@@ -8,14 +8,12 @@
     600,
     1200
   ],
+  "artwork": {
+    "icon": "source/fossbilling-icon.svg",
+    "wordmark": "source/fossbilling-wordmark.svg"
+  },
   "variants": {
-    "light-background": {
-      "icon": "source/light-background/fossbilling-icon.svg",
-      "logo": "source/light-background/fossbilling-logo.svg"
-    },
-    "dark-background": {
-      "icon": "source/dark-background/fossbilling-icon.svg",
-      "logo": "source/dark-background/fossbilling-logo.svg"
-    }
+    "light-background": "light",
+    "dark-background": "dark"
   }
 }

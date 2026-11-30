@@ -21,11 +21,11 @@ Use the SVGs when possible. Their lettering is converted to paths, so they rende
 
 ## Editing
 
-The SVGs in `source/*-background/` are the editable masters. Open them in Inkscape or Adobe Illustrator.
+Edit [the wallet icon](source/fossbilling-icon.svg) in Inkscape or Adobe Illustrator. Both logos use this drawing. Keep the grey outline's SVG ID as `wallet-outline` so the exporter can omit it from the light-background artwork.
 
-For typography changes, install the included [Manrope variable font](source/fonts/Manrope/Manrope-VariableFont_wght.ttf) and edit `fossbilling-logo-text.svg` in software with variable-font support. Keep this file's lettering editable, then save a copy as `fossbilling-logo.svg` with the text converted to paths.
+For typography changes, install the included [Manrope variable font](source/fonts/Manrope/Manrope-VariableFont_wght.ttf) and edit [the live-text wordmark](source/fossbilling-wordmark-text.svg) in software with variable-font support. Save a copy as [the outlined wordmark](source/fossbilling-wordmark.svg) with the text converted to paths. The wordmark page sets the full logo dimensions. Its left margin leaves room for the wallet, which the exporter scales to the page height.
 
-When changing the icon, update it in both the standalone icon and the logo files, including the text version, for both background variants. Run `npm run generate` and commit the source changes and regenerated `assets/` SVGs.
+Run `npm run generate` and commit the source changes and regenerated `assets/` SVGs.
 
 ## Colours and Typography
 
@@ -38,11 +38,11 @@ When changing the icon, update it in both the standalone icon and the logo files
 | Card lettering, clasp separator, and dark-background wordmark | `#FFFFFF` |
 | Dark-background wallet outline | `#83909E` |
 
-Card lettering is outlined in all source files, including `fossbilling-logo-text.svg`.
+The card lettering in the wallet icon is outlined.
 
 The wordmark uses [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), with FOSS at weight 700 and Billing at weight 450, with default letter spacing. Manrope is distributed under the [SIL Open Font License](source/fonts/Manrope/OFL.txt). The font license applies to the font, not the FOSSBilling branding.
 
-## Generating PNGs and Favicons
+## Generating Assets
 
 Requires Node.js 24 or newer. The TypeScript scripts run directly in Node.js, without a build step.
 
@@ -51,11 +51,11 @@ npm ci
 npm run generate
 ```
 
-Generates optimised SVGs in `assets/`, plus transparent PNGs, SVG favicons, and Apple touch icons for both background variants in `dist/`. The generated `dist/manifest.json` lists exported assets and records the UTC export time as `exportedAt`.
+The complete bundle goes in `dist/` and includes optimised SVGs, transparent PNGs, SVG favicons, and Apple touch icons for both background variants. Each path in `dist/manifest.json` is relative to `dist/`. The manifest records the UTC export time as `exportedAt`. The main SVGs are also mirrored in `assets/`.
 
 The bundle includes `preview.png`, a reference sheet showing the logos and icons on light and dark backgrounds, including header and favicon sizes.
 
-Configure source paths and export sizes in `export.config.json`. Commit the optimised SVGs in `assets/`; do not commit `dist/`.
+Configure source paths and export sizes in `export.config.json`.
 
 Generation removes obsolete exports for sizes or variants removed from the configuration.
 
@@ -63,7 +63,7 @@ Run `npm run typecheck` to check the scripts and tests, and `npm test` to run th
 
 ## Publishing Exports
 
-The [build and publish workflow](.github/workflows/build-and-publish-assets.yml) generates a downloadable `fossbilling-branding` artifact on pull requests, pushes to any branch, and manual runs. The artifact contains the generated assets and `manifest.json`.
+The [build and publish workflow](.github/workflows/build-and-publish-assets.yml) generates a downloadable `fossbilling-branding` artifact on pull requests, pushes to any branch, and manual runs. The artifact contains the generated assets, `manifest.json`, and `fossbilling-branding.zip`.
 
 Only pushes to `main` publish these files and `fossbilling-branding.zip` to Cloudflare R2; pushes to other branches run the build and checks only. To publish the selected branch from a manual run, set `publish` to `true`.
 

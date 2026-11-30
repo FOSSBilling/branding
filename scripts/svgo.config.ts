@@ -1,8 +1,6 @@
 import type { Config } from 'svgo';
 
-// Explicit allowlist: remove editor/document overhead without rounding coordinates,
-// rewriting paths/transforms, renaming IDs or altering clipping and viewBox data.
-// Keep this conservative; visually verify any future plugin changes.
+// Keep IDs and viewBox data intact. Compare raster renders when changing optimisations.
 export default {
   multipass: false,
   plugins: [
@@ -16,6 +14,7 @@ export default {
     'convertColors',
     'removeUnusedNS',
     'sortAttrs',
+    { name: 'convertPathData', params: { floatPrecision: 5 } },
   ],
   js2svg: { pretty: false, finalNewline: true },
 } satisfies Config;
