@@ -2,7 +2,7 @@ import type { TestContext } from 'node:test';
 import type { AssetManifest, Background } from '../scripts/types.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm, access, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, access, readdir, copyFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -22,7 +22,9 @@ async function fixture(t: TestContext) {
 </svg>`);
   await writeFile(path.join(root, 'wordmark.svg'), `
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
-  <path fill="#000" d="M40 4h16v16H40z"/>
+  <g style="font-family:Manrope;font-size:20px">
+    <text x="39" y="20" style="font-variation-settings:'wght' 700"><tspan>H</tspan></text>
+  </g>
 </svg>`);
   const variants: Record<string, Background> = {
     'light-background': 'light',
@@ -86,6 +88,7 @@ test('applies both background treatments to the shared wallet and wordmark', asy
     const directory = path.join(root, 'dist', variant);
     const icon = await readFile(path.join(directory, 'fossbilling-icon.svg'), 'utf8');
     const logo = await readFile(path.join(directory, 'fossbilling-logo.svg'), 'utf8');
+    assert.doesNotMatch(logo, /<text\b/);
     for (const svg of [icon, logo]) {
       const outline = svg.match(/<path\b[^>]*\sid="wallet-outline"[^>]*>/)?.[0];
       if (variant === 'dark-background') {
@@ -143,6 +146,8 @@ test('invalid inputs leave existing exports intact', async t => {
   config.iconSizes = [];
   config.artwork.wordmark = 'missing.svg';
   await assert.rejects(generate(), /ENOENT/);
+  await copyFile(path.join(root, config.artwork.icon), path.join(root, config.artwork.wordmark));
+  await assert.rejects(generate(), /wordmark needs editable text/);
   assert.deepEqual(await readFile(exported), before);
   await access(path.join(root, 'dist/light-background/png/icon/fossbilling-icon-128.png'));
 });

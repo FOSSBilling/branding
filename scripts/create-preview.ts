@@ -1,12 +1,7 @@
 import sharp from 'sharp';
 import type { OverlayOptions } from 'sharp';
 import type { Svg, Variant } from './types.ts';
-import { access } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { renderPng } from './render-png.ts';
-
-// Use the bundled font for labels; logo lettering still comes from outlined SVGs.
-const fontfile = fileURLToPath(new URL('../source/fonts/Manrope/Manrope-VariableFont_wght.ttf', import.meta.url));
 
 const CANVAS_WIDTH = 1200;
 const HEADER_HEIGHT = 130;
@@ -39,8 +34,7 @@ function previewRows(variants: Variant[]): PreviewRow[] {
   });
 }
 
-export async function createPreview(variants: Variant[]) {
-  await access(fontfile);
+export async function createPreview(variants: Variant[], fontfile: string) {
   const rows = previewRows(variants);
   const height = HEADER_HEIGHT + rows.length * ROW_HEIGHT;
   const layers: OverlayOptions[] = [];

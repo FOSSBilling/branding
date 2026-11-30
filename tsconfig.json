@@ -7,7 +7,7 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "types": ["node"]
+    "types": ["node", "emscripten"]
   },
   "include": ["scripts/**/*.ts", "test/**/*.ts"]
 }

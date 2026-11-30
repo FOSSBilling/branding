@@ -10,7 +10,7 @@
   ],
   "artwork": {
     "icon": "source/fossbilling-icon.svg",
-    "wordmark": "source/fossbilling-wordmark.svg"
+    "wordmark": "source/fossbilling-wordmark-text.svg"
   },
   "variants": {
     "light-background": "light",

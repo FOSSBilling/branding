@@ -7,10 +7,12 @@
     "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "devDependencies": {
+    "@types/emscripten": "1.41.6",
     "@types/node": "26.6.11",
+    "harfbuzzjs": "1.6.4",
     "sharp": "0.35.5",
     "svgo": "4.1.0",
     "typescript": "7.0.2"
