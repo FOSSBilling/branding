@@ -23,7 +23,7 @@ Use the SVGs when possible. Their lettering is converted to paths, so they rende
 
 Edit [the wallet icon](source/fossbilling-icon.svg) in Inkscape or Adobe Illustrator. Both logos use this drawing. Keep the grey outline's SVG ID as `wallet-outline` so the exporter can omit it from the light-background artwork.
 
-For typography changes, install the included [Manrope variable font](source/fonts/Manrope/Manrope-VariableFont_wght.ttf) and edit [the live-text wordmark](source/fossbilling-wordmark-text.svg) in software with variable-font support. Use one start-aligned line per text element. The build uses the bundled font to convert the text to paths. The wordmark page sets the logo dimensions. Its left margin leaves room for the wallet, which the exporter scales to the page height.
+For typography changes, install the included [Manrope variable font](source/fonts/Manrope/Manrope-VariableFont_wght.ttf) and edit [the live-text wordmark](source/fossbilling-wordmark-text.svg) in software with variable-font support. Use one start-aligned line of upright text per text element. The build uses the bundled font to convert the text to paths. The wordmark page sets the logo dimensions. Its left margin leaves room for the wallet, which the exporter scales to the page height.
 
 Run `npm run generate` and commit the source changes and regenerated `assets/` SVGs.
 

@@ -1,6 +1,29 @@
 import { Blob, Buffer as TextBuffer, Face, Font, Variation, shape } from 'harfbuzzjs';
 import { mapNodesToParents, optimize, querySelectorAll } from 'svgo';
-import type { XastElement, XastParent } from 'svgo';
+import type { XastElement, XastNode, XastParent } from 'svgo';
+
+const supportedTypography = new Set(['font-family', 'font-size', 'font-weight', 'font-variation-settings', 'letter-spacing', 'text-anchor']);
+const otherFontDefaults = new Map([
+  ['font-kerning', 'auto'],
+  ['font-optical-sizing', 'auto'],
+  ['font-size-adjust', 'none'],
+]);
+
+function inheritedTypography(run: XastElement, parents: Map<XastNode, XastParent>) {
+  const typography = new Map<string, string>();
+  for (let node: XastParent | undefined = run; node?.type === 'element'; node = parents.get(node)) {
+    const attributes = new Map(Object.entries(node.attributes));
+    // SVGO leaves CSS-only font properties in the style attribute.
+    const declarations = node.attributes.style?.matchAll(/(?:^|;)\s*(font(?:-[\w-]+)?)\s*:\s*([^;]+)/gi) ?? [];
+    for (const [, name, value] of declarations) attributes.set(name.toLowerCase(), value);
+    for (const [name, rawValue] of attributes) {
+      const value = rawValue.trim();
+      if (value === 'inherit' || typography.has(name)) continue;
+      if (supportedTypography.has(name) || name === 'font' || name.startsWith('font-')) typography.set(name, value);
+    }
+  }
+  return typography;
+}
 
 function svgNumber(value: string, attribute: string) {
   const number = Number(value.trim().replace(/px$/, ''));
@@ -29,32 +52,27 @@ export function outlineWordmark(svg: string, fontData: Uint8Array, file: string)
           }
           const value = run.children.map(child => child.type === 'text' ? child.value : '').join('').trim().replace(/\s+/g, ' ');
           if (!value) throw new Error(`${file}: wordmark text is empty.`);
-          function inherited(name: string, fallback: string) {
-            for (let node: XastParent | undefined = run; node?.type === 'element'; node = parents.get(node)) {
-              // SVGO leaves this CSS property in the style attribute.
-              if (name === 'font-variation-settings') {
-                const settings = node.attributes.style?.match(/(?:^|;)font-variation-settings:([^;]+)/i)?.[1].trim();
-                if (settings && settings !== 'inherit') return settings;
-              }
-              const attribute = node.attributes[name];
-              if (attribute != null && attribute !== 'inherit') return attribute;
+          const typography = inheritedTypography(run, parents);
+          for (const [name, setting] of typography) {
+            if (supportedTypography.has(name)) continue;
+            if (name === 'font' || (setting !== 'normal' && setting !== otherFontDefaults.get(name))) {
+              throw new Error(`${file}: unsupported wordmark font setting ${name}: ${setting}.`);
             }
-            return fallback;
           }
-          const family = inherited('font-family', 'Manrope').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
-          if (family !== 'Manrope' || inherited('text-anchor', 'start') !== 'start') {
+          const family = (typography.get('font-family') ?? 'Manrope').split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+          if (family !== 'Manrope' || (typography.get('text-anchor') ?? 'start') !== 'start') {
             throw new Error(`${file}: wordmark text must use Manrope and start alignment.`);
           }
-          const weight = inherited('font-weight', '400');
-          const settings = inherited('font-variation-settings', 'normal');
+          const weight = typography.get('font-weight') ?? '400';
+          const settings = typography.get('font-variation-settings') ?? 'normal';
           const variation = settings === 'normal'
             ? new Variation('wght', svgNumber(weight === 'normal' ? '400' : weight === 'bold' ? '700' : weight, 'font-weight'))
             : Variation.fromString(settings);
           if (variation?.tag !== 'wght') throw new Error(`${file}: use the Manrope weight axis for wordmark text.`);
 
-          const spacing = inherited('letter-spacing', 'normal');
+          const spacing = typography.get('letter-spacing') ?? 'normal';
           const letterSpacing = spacing === 'normal' ? 0 : svgNumber(spacing, 'letter-spacing');
-          const scale = svgNumber(inherited('font-size', '16'), 'font-size') / face.upem;
+          const scale = svgNumber(typography.get('font-size') ?? '16', 'font-size') / face.upem;
           if (scale <= 0) throw new Error(`${file}: wordmark font-size must be positive.`);
           let x = svgNumber(run.attributes.x ?? text.attributes.x ?? '0', 'x');
           let y = svgNumber(run.attributes.y ?? text.attributes.y ?? '0', 'y');

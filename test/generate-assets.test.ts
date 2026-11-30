@@ -23,7 +23,7 @@ async function fixture(t: TestContext) {
   await writeFile(path.join(root, 'wordmark.svg'), `
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
   <g style="font-family:Manrope;font-size:20px">
-    <text x="39" y="20" style="font-variation-settings:'wght' 700"><tspan>H</tspan></text>
+    <text x="39" y="20" style="font-kerning : auto; font-variation-settings : 'wght' 700; font-style:normal"><tspan>H</tspan></text>
   </g>
 </svg>`);
   const variants: Record<string, Background> = {
@@ -148,6 +148,11 @@ test('invalid inputs leave existing exports intact', async t => {
   await assert.rejects(generate(), /ENOENT/);
   await copyFile(path.join(root, config.artwork.icon), path.join(root, config.artwork.wordmark));
   await assert.rejects(generate(), /wordmark needs editable text/);
+  const wordmark = await readFile(path.join(root, 'wordmark.svg'), 'utf8');
+  for (const setting of ['font-style:italic', 'font-feature-settings:\'liga\' 0']) {
+    await writeFile(path.join(root, config.artwork.wordmark), wordmark.replace('font-style:normal', setting));
+    await assert.rejects(generate(), /unsupported wordmark font setting/i);
+  }
   assert.deepEqual(await readFile(exported), before);
   await access(path.join(root, 'dist/light-background/png/icon/fossbilling-icon-128.png'));
 });
