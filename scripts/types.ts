@@ -1,8 +1,14 @@
+export interface Svg {
+  svg: string;
+  width: number;
+  height: number;
+}
+
 export interface Variant {
   name: string;
-  icon: string;
-  logo: string;
-  square: string;
+  icon: Svg;
+  logo: Svg;
+  square: Svg;
 }
 
 export type AssetType = 'icon' | 'logo' | 'favicon' | 'apple-touch-icon' | 'preview';

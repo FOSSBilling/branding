@@ -1,8 +1,9 @@
-import type sharpFactory from 'sharp';
+import sharp from 'sharp';
 import type { OverlayOptions } from 'sharp';
-import type { Variant } from './types.ts';
+import type { Svg, Variant } from './types.ts';
 import { access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { renderPng } from './render-png.ts';
 
 // Use the bundled font for labels; logo lettering still comes from outlined SVGs.
 const fontfile = fileURLToPath(new URL('../source/fonts/Manrope/Manrope-VariableFont_wght.ttf', import.meta.url));
@@ -34,11 +35,7 @@ function previewRows(variants: Variant[]): PreviewRow[] {
   });
 }
 
-export async function createPreview(
-  variants: Variant[],
-  sharp: typeof sharpFactory,
-  png: (svg: string, width: number) => Promise<Buffer>,
-) {
+export async function createPreview(variants: Variant[]) {
   await access(fontfile);
   const rows = previewRows(variants);
   const height = HEADER_HEIGHT + rows.length * ROW_HEIGHT;
@@ -50,11 +47,10 @@ export async function createPreview(
     }}).png().toBuffer();
     layers.push({ input, left, top });
   }
-  async function artwork(svg: string, left: number, top: number, maxWidth: number, maxHeight: number) {
-    const { width: w, height: h } = await sharp(Buffer.from(svg)).metadata();
-    if (!w || !h) throw new Error('Artwork SVG has no dimensions.');
-    const targetWidth = Math.max(1, Math.floor(Math.min(maxWidth, maxHeight * w / h)));
-    layers.push({ input: await png(svg, targetWidth), left, top });
+  async function artwork(svg: Svg, left: number, top: number, maxWidth: number, maxHeight: number) {
+    const width = Math.max(1, Math.floor(Math.min(maxWidth, maxHeight * svg.width / svg.height)));
+    const { data } = await renderPng(svg, width);
+    layers.push({ input: data, left, top });
   }
   await label('FOSSBilling Branding Asset Preview', 32, 25, '#171C24', 26);
   await label('Use the individual files for production.', 32, 68, '#596371', 15);
@@ -69,11 +65,12 @@ export async function createPreview(
     await artwork(row.variant.square, 980, y + 58, 120, 120);
     await label('Icon / 120px', 980, y + 196, row.foreground, 13);
     for (const [size, x] of [[16, 720], [32, 800]]) {
-      layers.push({ input: await png(row.variant.square, size), left: x, top: y + 185 - size });
+      const { data } = await renderPng(row.variant.square, size);
+      layers.push({ input: data, left: x, top: y + 185 - size });
       await label(`${size}px`, x, y + 196, row.foreground, 13);
     }
     await label('Favicons', 720, y + 125, row.foreground, 13);
   }
   return sharp({ create: { width: CANVAS_WIDTH, height, channels: 3, background: '#E8EBEF' } })
-    .composite(layers).removeAlpha().png().toBuffer();
+    .composite(layers).removeAlpha().png().toBuffer({ resolveWithObject: true });
 }

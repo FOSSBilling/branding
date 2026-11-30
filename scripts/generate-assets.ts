@@ -3,10 +3,11 @@ import { readFile, writeFile, mkdir, readdir, rm, realpath } from 'node:fs/promi
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
-import { optimize } from 'svgo';
-import type { Asset, AssetManifest, Variant } from './types.ts';
-import svgoConfig from './svgo.config.ts';
+import type { OutputInfo } from 'sharp';
+import type { Asset, AssetManifest, Svg, Variant } from './types.ts';
+import { composeArtwork, squareSvg } from './compose-artwork.ts';
 import { createPreview } from './create-preview.ts';
+import { renderPng } from './render-png.ts';
 
 // Use outlined SVG masters; live-text artwork requires fonts and is rejected.
 // Remove obsolete generated files after all inputs and destinations are checked.
@@ -18,16 +19,16 @@ Usage: node scripts/generate-assets.ts [options]
   --help          Show this help
 
 Paths in the configuration file are relative to the configuration file.
-SVGs are written to assets/, PNGs and favicons to dist/.
+The complete bundle is written to dist/ and the main SVGs are mirrored in assets/.
 Existing exports are overwritten and obsolete generated files are removed.
 `;
 
-// Vector sources render at a higher density, then downsample for crisper PNGs.
-const RENDER_DENSITY_FACTOR = 2;
-const BASE_DENSITY = 72;
 const FAVICON_PNG_SIZE = 180;
 
 const VARIANT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAIN_SVG = /^fossbilling-(?:icon|logo)\.svg$/;
+const LEGACY_ICO = /^favicon\/favicon\.ico$/;
+const OTHER_EXPORT = /^(?:png\/icon\/fossbilling-icon-\d+\.png|png\/logo\/fossbilling-logo-\d+w\.png|favicon\/(?:favicon\.svg|apple-touch-icon\.png))$/;
 
 function sizes(value: unknown, name: string): number[] {
   if (!Array.isArray(value) || value.some(n => !Number.isInteger(n) || n < 1 || n > 4096)) {
@@ -36,64 +37,50 @@ function sizes(value: unknown, name: string): number[] {
   return [...new Set(value)].sort((a, b) => a - b);
 }
 
-// Only the outer SVG viewport changes; paths, clips and proportions stay intact.
-function squareSvg(svg: string, label: string) {
-  const root = svg.match(/<svg\b[^>]*>/);
-  const viewBox = root?.[0].match(/\sviewBox\s*=\s*(["'])(.*?)\1/);
-  if (!root || !viewBox) throw new Error(`${label} needs a viewBox on its root SVG.`);
-  const numbers = viewBox[2].trim().split(/[\s,]+/).map(Number);
-  const [x, y, width, height] = numbers;
-  if (numbers.length !== 4 || !numbers.every(Number.isFinite) || width <= 0 || height <= 0) {
-    throw new Error(`${label} has an invalid viewBox.`);
-  }
-  const side = Math.max(width, height);
-  const attributes = root[0].replace(/\s(?:width|height|viewBox)\s*=\s*(["']).*?\1/g, '');
-  const replacement = attributes.slice(0, -1)
-    + ` width="${side}" height="${side}" viewBox="${x - (side - width) / 2} ${y - (side - height) / 2} ${side} ${side}">`;
-  return svg.replace(root[0], replacement);
-}
-
-async function renderPng(svg: string, width: number) {
-  const input = Buffer.from(svg);
-  const metadata = await sharp(input).metadata();
-  const sourceWidth = metadata.width ?? width;
-  const density = Math.max(BASE_DENSITY, Math.ceil(BASE_DENSITY * RENDER_DENSITY_FACTOR * width / sourceWidth));
-  return sharp(input, { density }).resize({ width }).ensureAlpha().png().toBuffer();
+async function measureSvg(svg: string, label: string): Promise<Svg> {
+  const { format, width, height } = await sharp(Buffer.from(svg)).metadata();
+  if (format !== 'svg' || !width || !height) throw new Error(`Invalid SVG: ${label}`);
+  return { svg, width, height };
 }
 
 interface ExportConfig {
   iconSizes?: unknown;
   logoWidths?: unknown;
-  variants?: Record<string, { icon?: unknown; logo?: unknown } | null>;
+  artwork?: { icon?: unknown; wordmark?: unknown };
+  variants?: Record<string, unknown>;
 }
 
-async function loadVariants(config: ExportConfig, configDir: string): Promise<{ variants: Variant[]; sources: Set<string> }> {
+async function readSource(file: string) {
+  const svg = await readFile(file, 'utf8');
+  if (/<(?:[\w-]+:)?text\b/i.test(svg)) throw new Error(`${file}: use outlined lettering, not live text.`);
+  return svg;
+}
+
+async function loadVariants(config: ExportConfig, configDir: string) {
   if (!config.variants || typeof config.variants !== 'object' || Array.isArray(config.variants)
       || !Object.keys(config.variants).length) throw new Error('Configure at least one variant.');
-  const variants: Variant[] = [];
-  const sources = new Set<string>();
-  // Validate and load every input before writing any exports.
-  for (const [name, variant] of Object.entries(config.variants)) {
-    if (!VARIANT_NAME.test(name)) throw new Error(`Invalid variant name: ${name}`);
-    const loaded = { icon: '', logo: '' };
-    for (const type of ['icon', 'logo'] as const) {
-      if (typeof variant?.[type] !== 'string') throw new Error(`${name}.${type} must be an SVG path.`);
-      const file = path.resolve(configDir, variant[type]);
-      sources.add(file);
-      const svg = await readFile(file, 'utf8');
-      if (/<(?:[\w-]+:)?text\b/i.test(svg)) throw new Error(`${file}: use outlined lettering, not live text.`);
-      const metadata = await sharp(Buffer.from(svg)).metadata();
-      if (metadata.format !== 'svg' || !metadata.width || !metadata.height) throw new Error(`Invalid SVG: ${file}`);
-      const optimised = optimize(svg, { ...svgoConfig, path: file }).data;
-      const optimisedMetadata = await sharp(Buffer.from(optimised)).metadata();
-      if (optimisedMetadata.width !== metadata.width || optimisedMetadata.height !== metadata.height) {
-        throw new Error(`Optimisation changed the dimensions of ${file}.`);
-      }
-      loaded[type] = optimised;
-    }
-    variants.push({ name, ...loaded, square: squareSvg(loaded.icon, `${name} icon`) });
+  const artwork = config.artwork;
+  if (typeof artwork?.icon !== 'string' || typeof artwork.wordmark !== 'string') {
+    throw new Error('Configure SVG paths for artwork.icon and artwork.wordmark.');
   }
-  return { variants, sources };
+  const iconPath = path.resolve(configDir, artwork.icon);
+  const wordmarkPath = path.resolve(configDir, artwork.wordmark);
+  const wallet = await readSource(iconPath);
+  const wordmark = await readSource(wordmarkPath);
+
+  const variants: Variant[] = [];
+  for (const [name, background] of Object.entries(config.variants)) {
+    if (!VARIANT_NAME.test(name)) throw new Error(`Invalid variant name: ${name}`);
+    if (background !== 'light' && background !== 'dark') {
+      throw new Error(`${name} must use the light or dark treatment.`);
+    }
+    const composed = composeArtwork(wallet, wordmark, background);
+    const icon = await measureSvg(composed.icon, `${name} icon`);
+    const logo = await measureSvg(composed.logo, `${name} logo`);
+    const square = await measureSvg(squareSvg(icon.svg, `${name} icon`), `${name} favicon`);
+    variants.push({ name, icon, logo, square });
+  }
+  return { variants, sources: [iconPath, wordmarkPath] };
 }
 
 async function main() {
@@ -119,59 +106,50 @@ async function main() {
       return path.join(dir, path.basename(file));
     }
   }
-  const sourcePaths = new Set(await Promise.all([...sources].map(canonical)));
-  const files: { file: string; data: string | Buffer }[] = [];
-  const assets: Asset[] = [];
-  async function add(relative: string, data: string | Buffer, type: Asset['type'], variant: string | null, directory = output) {
-    const format = path.extname(relative).slice(1);
-    if (format !== 'svg' && format !== 'png') throw new Error(`Unexpected output format: ${relative}`);
-    const asset: Asset = { path: relative.split(path.sep).join('/'), variant, type, format };
-    if (format === 'png') {
-      const { width, height } = await sharp(data).metadata();
-      asset.width = width;
-      asset.height = height;
+  const sourcePaths = new Set(await Promise.all(sources.map(canonical)));
+  const exports: { asset: Asset; data: string | Buffer }[] = [];
+  function add(relative: string, content: string | { data: Buffer; info: OutputInfo }, type: Asset['type'], variant: string | null) {
+    const isSvg = typeof content === 'string';
+    const asset: Asset = { path: relative, variant, type, format: isSvg ? 'svg' : 'png' };
+    if (!isSvg) {
+      asset.width = content.info.width;
+      asset.height = content.info.height;
     }
-    files.push({ file: path.join(directory, relative), data });
-    assets.push(asset);
+    exports.push({ asset, data: isSvg ? content : content.data });
     return asset;
   }
   for (const variant of variants) {
     const prefix = variant.name;
     for (const type of ['icon', 'logo'] as const) {
-      await add(`${prefix}/fossbilling-${type}.svg`, variant[type], type, prefix, assetsOutput);
+      add(`${prefix}/fossbilling-${type}.svg`, variant[type].svg, type, prefix);
     }
     for (const size of iconSizes) {
-      await add(`${prefix}/png/icon/fossbilling-icon-${size}.png`, await renderPng(variant.square, size), 'icon', prefix);
+      add(`${prefix}/png/icon/fossbilling-icon-${size}.png`, await renderPng(variant.square, size), 'icon', prefix);
     }
     for (const width of logoWidths) {
-      await add(`${prefix}/png/logo/fossbilling-logo-${width}w.png`, await renderPng(variant.logo, width), 'logo', prefix);
+      add(`${prefix}/png/logo/fossbilling-logo-${width}w.png`, await renderPng(variant.logo, width), 'logo', prefix);
     }
-    await add(`${prefix}/favicon/favicon.svg`, variant.square, 'favicon', prefix);
-    await add(`${prefix}/favicon/apple-touch-icon.png`, await renderPng(variant.square, FAVICON_PNG_SIZE), 'apple-touch-icon', prefix);
+    add(`${prefix}/favicon/favicon.svg`, variant.square.svg, 'favicon', prefix);
+    add(`${prefix}/favicon/apple-touch-icon.png`, await renderPng(variant.square, FAVICON_PNG_SIZE), 'apple-touch-icon', prefix);
   }
-  const preview = await add('preview.png', await createPreview(variants, sharp, renderPng), 'preview', null);
+  const preview = add('preview.png', await createPreview(variants), 'preview', null);
   preview.variants = variants.map(({ name }) => name);
-  // Paths describe the published bundle, where assets/ and dist/ are combined.
-  const manifest: AssetManifest = { exportedAt: new Date().toISOString(), files: assets };
-  files.push({ file: path.join(output, 'manifest.json'), data: JSON.stringify(manifest, null, 2) + '\n' });
+  const manifest: AssetManifest = { exportedAt: new Date().toISOString(), files: exports.map(({ asset }) => asset) };
+  const files = new Map<string, string | Buffer>();
+  for (const { asset, data } of exports) {
+    files.set(path.join(output, asset.path), data);
+    if (MAIN_SVG.test(path.posix.basename(asset.path))) files.set(path.join(assetsOutput, asset.path), data);
+  }
+  files.set(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   const targets = new Set<string>();
-  for (const { file } of files) {
+  for (const file of files.keys()) {
     const target = await canonical(file);
     if (sourcePaths.has(target)) throw new Error(`Output would overwrite a source: ${target}`);
     if (targets.has(target)) throw new Error(`Output paths overlap: ${target}`);
     targets.add(target);
   }
-  const expected = new Set(files.map(({ file }) => file));
   const obsolete = new Set<string>();
-  // Only recognise this exporter's filenames. Legacy ICO favicons are
-  // recognised only for removal; they are no longer generated.
-  // Scoped to the old variant/favicon path so unrelated files are untouched.
-  const legacy = /^[a-z0-9]+(?:-[a-z0-9]+)*\/favicon\/favicon\.ico$/;
-  const generated = {
-    assets: /^[a-z0-9]+(?:-[a-z0-9]+)*\/fossbilling-(?:icon|logo)\.svg$/,
-    dist: /^(?:manifest\.json|preview\.png|[a-z0-9]+(?:-[a-z0-9]+)*\/(?:png\/icon\/fossbilling-icon-\d+\.png|png\/logo\/fossbilling-logo-\d+w\.png|favicon\/(?:favicon\.svg|apple-touch-icon\.png)))$/,
-  };
-  for (const [directory, pattern] of [[assetsOutput, generated.assets], [output, generated.dist]] as const) {
+  for (const directory of [assetsOutput, output]) {
     const directories = [directory];
     for (const current of directories) {
       const entries = await readdir(current, { withFileTypes: true })
@@ -179,21 +157,25 @@ async function main() {
       for (const entry of entries) {
         const file = path.join(current, entry.name);
         if (entry.isDirectory()) { directories.push(file); continue; }
-        const relative = path.relative(directory, file).split(path.sep).join('/');
-        const recognised = pattern.test(relative) || legacy.test(relative);
-        if (!recognised || expected.has(file)) continue;
+        if (files.has(file)) continue;
+        const [variant, ...segments] = path.relative(directory, file).split(path.sep);
+        if (!VARIANT_NAME.test(variant)) continue;
+        const relative = segments.join('/');
+        const recognised = MAIN_SVG.test(relative) || LEGACY_ICO.test(relative)
+          || (directory === output && OTHER_EXPORT.test(relative));
+        if (!recognised) continue;
         if (sourcePaths.has(await canonical(file))) throw new Error(`Output would remove a source: ${file}`);
         obsolete.add(file);
       }
     }
   }
-  for (const { file, data } of files) {
+  for (const [file, data] of files) {
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, data);
   }
   for (const file of obsolete) await rm(file);
-  console.log(`Generated ${variants.length * 2} optimised SVGs in ${assetsOutput}`);
-  console.log(`Generated ${files.length - variants.length * 2} PNG/favicon/preview/manifest files in ${output}`);
+  console.log(`Generated ${exports.length} assets and manifest in ${output}`);
+  console.log(`Mirrored ${variants.length * 2} optimised SVGs in ${assetsOutput}`);
   if (obsolete.size) console.log(`Removed ${obsolete.size} obsolete generated files`);
 }
 
