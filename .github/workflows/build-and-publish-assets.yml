@@ -3,7 +3,7 @@ name: Build and Publish Assets
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
     inputs:
       publish:

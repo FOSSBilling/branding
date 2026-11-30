@@ -74,9 +74,9 @@ Run `npm run typecheck` to check the scripts and tests, and `npm test` to run th
 
 ## Publishing Exports
 
-The [build and publish workflow](.github/workflows/build-and-publish-assets.yml) generates a downloadable `fossbilling-branding` artifact on pull requests, pushes to `main`, and manual runs. The artifact contains the generated assets and `manifest.json`.
+The [build and publish workflow](.github/workflows/build-and-publish-assets.yml) generates a downloadable `fossbilling-branding` artifact on pull requests, pushes to any branch, and manual runs. The artifact contains the generated assets and `manifest.json`.
 
-Pushes to `main` publish these files and `fossbilling-branding.zip` to Cloudflare R2. To publish the selected branch from a manual run, set `publish` to `true`.
+Only pushes to `main` publish these files and `fossbilling-branding.zip` to Cloudflare R2; pushes to other branches run the build and checks only. To publish the selected branch from a manual run, set `publish` to `true`.
 
 ## What You Can Do
 
