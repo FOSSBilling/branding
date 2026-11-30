@@ -8,6 +8,7 @@ const typographyDefaults = new Map([
   ['font-kerning', ['auto', 'normal']],
   ['font-optical-sizing', ['auto']],
   ['font-size-adjust', ['none']],
+  ['text-align', ['start', 'left']],
   ['text-transform', ['none']],
   ['text-decoration', ['none']],
   ['text-decoration-line', ['none']],

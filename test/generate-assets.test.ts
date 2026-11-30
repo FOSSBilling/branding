@@ -22,7 +22,7 @@ async function fixture(t: TestContext) {
 </svg>`);
   await writeFile(path.join(root, 'wordmark.svg'), `
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
-  <g style="font-family:Manrope;font-size:20px;direction:ltr;word-spacing:0px;text-decoration:none;text-transform:none">
+  <g style="font-family:Manrope;font-size:20px;direction:ltr;word-spacing:0px;text-align:start;text-decoration:none;text-transform:none">
     <text x="39" y="20" style="font-kerning : auto; font-variation-settings : 'wght' 700; font-style:normal"><tspan>H</tspan></text>
   </g>
 </svg>`);
@@ -152,6 +152,7 @@ test('invalid inputs leave existing exports intact', async t => {
   for (const setting of [
     'font-style:italic',
     "font-feature-settings:'liga' 0",
+    'text-align:center',
     'text-transform:uppercase',
     'word-spacing:3px',
     'direction:rtl',
