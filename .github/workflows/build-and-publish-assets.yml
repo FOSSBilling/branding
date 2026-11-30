@@ -2,8 +2,10 @@ name: Build and Publish Assets
 
 on:
   pull_request:
+  # Run on pushes to every branch so the required status checks appear on
+  # branch heads (Renovate reads branch status before automerging).
+  # Publishing is still gated to main pushes by the PUBLISH env below.
   push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       publish:

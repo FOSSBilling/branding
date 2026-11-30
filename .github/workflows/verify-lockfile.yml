@@ -2,9 +2,9 @@ name: Verify Actions Lockfile
 
 on:
   pull_request:
+  # Run on pushes to every branch so this required check appears on branch
+  # heads (Renovate reads branch status before automerging).
   push:
-    branches:
-      - main
 
 permissions:
   contents: read
