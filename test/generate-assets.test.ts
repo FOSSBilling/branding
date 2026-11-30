@@ -2,16 +2,24 @@ import type { TestContext } from 'node:test';
 import type { AssetManifest, Background } from '../scripts/types.ts';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm, access, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, access, readdir, copyFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import sharp from 'sharp';
+import { outlineWordmark } from '../scripts/outline-wordmark.ts';
 
 const exec = promisify(execFile);
 const script = fileURLToPath(new URL('../scripts/generate-assets.ts', import.meta.url));
+const wordmarkSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
+  <g style="font-family:Manrope;font-size:20px;direction:ltr;word-spacing:0px;text-align:start;text-decoration:none;text-transform:none">
+    <text x="39" y="20" style="font-kerning : auto; font-variation-settings : 'wght' 700; font-style:normal"><tspan>H</tspan></text>
+  </g>
+</svg>`;
+
 async function fixture(t: TestContext) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'branding-export-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -20,10 +28,7 @@ async function fixture(t: TestContext) {
   <path fill="#0785bc" d="M0 0h32v24H0z"/>
   <path id="wallet-outline" fill="#83909e" d="M0 0h2v24H0z"/>
 </svg>`);
-  await writeFile(path.join(root, 'wordmark.svg'), `
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" viewBox="0 0 64 24">
-  <path fill="#000" d="M40 4h16v16H40z"/>
-</svg>`);
+  await writeFile(path.join(root, 'wordmark.svg'), wordmarkSvg);
   const variants: Record<string, Background> = {
     'light-background': 'light',
     'dark-background': 'dark',
@@ -86,6 +91,7 @@ test('applies both background treatments to the shared wallet and wordmark', asy
     const directory = path.join(root, 'dist', variant);
     const icon = await readFile(path.join(directory, 'fossbilling-icon.svg'), 'utf8');
     const logo = await readFile(path.join(directory, 'fossbilling-logo.svg'), 'utf8');
+    assert.doesNotMatch(logo, /<text\b/);
     for (const svg of [icon, logo]) {
       const outline = svg.match(/<path\b[^>]*\sid="wallet-outline"[^>]*>/)?.[0];
       if (variant === 'dark-background') {
@@ -143,8 +149,27 @@ test('invalid inputs leave existing exports intact', async t => {
   config.iconSizes = [];
   config.artwork.wordmark = 'missing.svg';
   await assert.rejects(generate(), /ENOENT/);
+  await copyFile(path.join(root, config.artwork.icon), path.join(root, config.artwork.wordmark));
+  await assert.rejects(generate(), /wordmark needs editable text/);
+  await writeFile(path.join(root, config.artwork.wordmark), wordmarkSvg.replace('font-style:normal', 'font-style:italic'));
+  await assert.rejects(generate(), /unsupported wordmark typography setting font-style: italic/);
   assert.deepEqual(await readFile(exported), before);
   await access(path.join(root, 'dist/light-background/png/icon/fossbilling-icon-128.png'));
+});
+
+test('rejects typography the wordmark outliner cannot preserve', async () => {
+  const font = await readFile(new URL('../source/fonts/Manrope/Manrope-VariableFont_wght.ttf', import.meta.url));
+  for (const setting of [
+    "font-feature-settings:'liga' 0",
+    'text-align:center',
+    'text-transform:uppercase',
+    'word-spacing:3px',
+    'direction:rtl',
+    'text-decoration:underline',
+  ]) {
+    const svg = wordmarkSvg.replace('font-style:normal', setting);
+    assert.throws(() => outlineWordmark(svg, font, 'wordmark.svg'), new RegExp(`unsupported wordmark typography setting ${setting.split(':')[0]}:`));
+  }
 });
 
 test('previews configured background treatments and refreshes when variants are removed', async t => {

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 import { readFile, writeFile, mkdir, readdir, rm, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import type { OutputInfo } from 'sharp';
 import type { Asset, AssetManifest, Svg, Variant } from './types.ts';
 import { composeArtwork, squareSvg } from './compose-artwork.ts';
 import { createPreview } from './create-preview.ts';
+import { outlineWordmark } from './outline-wordmark.ts';
 import { renderPng } from './render-png.ts';
 
-// Use outlined SVG masters; live-text artwork requires fonts and is rejected.
 // Remove obsolete generated files after all inputs and destinations are checked.
 
 const help = `Optimise FOSSBilling SVG masters, then generate PNGs, favicons, a preview, and an asset manifest.
@@ -24,6 +25,7 @@ Existing exports are overwritten and obsolete generated files are removed.
 `;
 
 const FAVICON_PNG_SIZE = 180;
+const manropeFont = fileURLToPath(new URL('../source/fonts/Manrope/Manrope-VariableFont_wght.ttf', import.meta.url));
 
 const VARIANT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAIN_SVG = /^fossbilling-(?:icon|logo)\.svg$/;
@@ -50,12 +52,6 @@ interface ExportConfig {
   variants?: Record<string, unknown>;
 }
 
-async function readSource(file: string) {
-  const svg = await readFile(file, 'utf8');
-  if (/<(?:[\w-]+:)?text\b/i.test(svg)) throw new Error(`${file}: use outlined lettering, not live text.`);
-  return svg;
-}
-
 async function loadVariants(config: ExportConfig, configDir: string) {
   if (!config.variants || typeof config.variants !== 'object' || Array.isArray(config.variants)
       || !Object.keys(config.variants).length) throw new Error('Configure at least one variant.');
@@ -65,8 +61,9 @@ async function loadVariants(config: ExportConfig, configDir: string) {
   }
   const iconPath = path.resolve(configDir, artwork.icon);
   const wordmarkPath = path.resolve(configDir, artwork.wordmark);
-  const wallet = await readSource(iconPath);
-  const wordmark = await readSource(wordmarkPath);
+  const wallet = await readFile(iconPath, 'utf8');
+  if (/<(?:[\w-]+:)?text\b/i.test(wallet)) throw new Error(`${iconPath}: use paths for the wallet lettering.`);
+  const wordmark = outlineWordmark(await readFile(wordmarkPath, 'utf8'), await readFile(manropeFont), wordmarkPath);
 
   const variants: Variant[] = [];
   for (const [name, background] of Object.entries(config.variants)) {
@@ -80,7 +77,7 @@ async function loadVariants(config: ExportConfig, configDir: string) {
     const square = await measureSvg(squareSvg(icon.svg, `${name} icon`), `${name} favicon`);
     variants.push({ name, background, icon, logo, square });
   }
-  return { variants, sources: [iconPath, wordmarkPath] };
+  return { variants, sources: [iconPath, wordmarkPath, manropeFont] };
 }
 
 async function main() {
@@ -132,7 +129,7 @@ async function main() {
     add(`${prefix}/favicon/favicon.svg`, variant.square.svg, 'favicon', prefix);
     add(`${prefix}/favicon/apple-touch-icon.png`, await renderPng(variant.square, FAVICON_PNG_SIZE), 'apple-touch-icon', prefix);
   }
-  const preview = add('preview.png', await createPreview(variants), 'preview', null);
+  const preview = add('preview.png', await createPreview(variants, manropeFont), 'preview', null);
   preview.variants = variants.map(({ name }) => name);
   const manifest: AssetManifest = { exportedAt: new Date().toISOString(), files: exports.map(({ asset }) => asset) };
   const files = new Map<string, string | Buffer>();
