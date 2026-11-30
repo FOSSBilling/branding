@@ -46,8 +46,8 @@ async function measureSvg(svg: string, label: string): Promise<Svg> {
 }
 
 interface ExportConfig {
-  iconSizes?: unknown;
-  logoWidths?: unknown;
+  iconSizes: unknown;
+  logoWidths: unknown;
   artwork?: { icon?: unknown; wordmark?: unknown };
   variants?: Record<string, unknown>;
 }
@@ -89,8 +89,8 @@ async function main() {
   const configPath = path.resolve(values.config);
   const configDir = path.dirname(configPath);
   const config: ExportConfig = JSON.parse(await readFile(configPath, 'utf8'));
-  const iconSizes = sizes(config.iconSizes ?? [128, 256, 512], 'iconSizes');
-  const logoWidths = sizes(config.logoWidths ?? [600, 1200], 'logoWidths');
+  const iconSizes = sizes(config.iconSizes, 'iconSizes');
+  const logoWidths = sizes(config.logoWidths, 'logoWidths');
   const output = path.resolve(configDir, 'dist');
   const assetsOutput = path.resolve(configDir, 'assets');
   const { variants, sources } = await loadVariants(config, configDir);
